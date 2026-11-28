@@ -93,6 +93,41 @@ body {
   pointer-events: none;
 }
 
+.variants {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.variants button {
+  padding: 0.4rem 1.05rem;
+  border: 0;
+  background: transparent;
+  color: var(--ink-dim);
+  font: inherit;
+  font-size: 0.72rem;
+  letter-spacing: 0.18em;
+  cursor: pointer;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease;
+}
+
+.variants button + button {
+  border-left: 1px solid var(--line);
+}
+
+.variants button:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.variants button[aria-selected="true"] {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--ink);
+}
+
 .controls {
   display: flex;
   flex-wrap: wrap;

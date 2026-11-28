@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import { fnv1a, makeRng, mulberry32, normalizeName, safeFileName, seedOf, toHex } from '../src/core.js';
 import { oklchToSrgb255, rotateHue } from '../src/color.js';
+import { inkPalette } from '../src/ink.js';
 import { buildDesign, CANVAS } from '../src/design.js';
 
 test('normalizeName 收拢空白并限长', () => {
@@ -159,6 +160,29 @@ test('星座图是连通的，且没有自环 / 重复边', () => {
     assert.equal(visited.size, n, `${name} 的星座线没有连成一棵树`);
     assert.ok(d.edges.length >= n - 1, '至少要有生成树的边数');
   }
+});
+
+test('纸白版配色：纸够亮、墨够暗、每个通道合法', () => {
+  const mean = ([r, g, b]) => (r + g + b) / 3;
+  for (let i = 0; i < 30; i += 1) {
+    const ink = inkPalette(seedOf(`paper-${i}`));
+    for (const [k, v] of Object.entries(ink)) {
+      assert.ok(Array.isArray(v) && v.length === 3, `ink.${k} 不是三元组`);
+      assert.ok(v.every((c) => Number.isInteger(c) && c >= 0 && c <= 255), `ink.${k} 通道非法`);
+    }
+    // 纸必须亮到能打印，墨必须暗到看得清
+    assert.ok(mean(ink.paper) > 200, `纸太暗: ${mean(ink.paper)}`);
+    assert.ok(mean(ink.paperDeep) > 190);
+    assert.ok(mean(ink.ink) < 110, `墨太浅: ${mean(ink.ink)}`);
+    assert.ok(mean(ink.ink) < mean(ink.paper) - 100, '墨和纸的对比度不够');
+    // 纸比墨亮：保证是"白纸黑字"而不是反过来
+    assert.ok(mean(ink.paper) > mean(ink.ink));
+  }
+});
+
+test('纸白版配色对同一名字是确定的', () => {
+  assert.deepEqual(inkPalette(seedOf('Qvrendy')), inkPalette(seedOf('Qvrendy')));
+  assert.notDeepEqual(inkPalette(seedOf('Qvrendy')), inkPalette(seedOf('qvrendy')));
 });
 
 test('调色板每个色都是可渲染的 CSS 颜色', () => {

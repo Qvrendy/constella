@@ -3,6 +3,7 @@
 import { CANVAS } from './design.js';
 import { makeRng, seedOf } from './core.js';
 import { rgba } from './color.js';
+import { grainPattern } from './grain.js';
 
 const MARGIN = 92;
 const FRAME = 56;
@@ -36,29 +37,6 @@ function nebulaBlobs(design) {
 }
 
 let grainCache = null;
-
-/** 颗粒噪点：让渐变不出现"塑料带"，也顺手盖住 8 位色的色阶。 */
-function grainPattern(ctx, design, level = 0.05) {
-  if (!grainCache) {
-    const size = 96;
-    const c = document.createElement('canvas');
-    c.width = size;
-    c.height = size;
-    const g = c.getContext('2d');
-    const img = g.createImageData(size, size);
-    const rng = makeRng(seedOf(design.name, 'grain'));
-    for (let i = 0; i < img.data.length; i += 4) {
-      const v = 128 + (rng.next() - 0.5) * 255;
-      img.data[i] = v;
-      img.data[i + 1] = v;
-      img.data[i + 2] = v;
-      img.data[i + 3] = 255;
-    }
-    g.putImageData(img, 0, 0);
-    grainCache = { canvas: c, level };
-  }
-  return ctx.createPattern(grainCache.canvas, 'repeat');
-}
 
 /** 底层：天空、星云、尘埃、连线、边框、文字。画一次就够，不需要每帧重画。 */
 export function drawBackground(ctx, design) {
@@ -129,7 +107,7 @@ export function drawBackground(ctx, design) {
 }
 
 function drawGrain(ctx, design) {
-  const pattern = grainPattern(ctx, design);
+  const pattern = grainPattern(ctx, `night:${design.name}`);
   if (!pattern) return;
   ctx.save();
   ctx.globalAlpha = 0.032;

@@ -7,6 +7,7 @@
 规则只有一条：**同一个名字，永远是同一张图。** 名字 → 哈希 → 种子 → 星座连线、配色、星云位置，全程确定性生成，没有任何随机数参与。
 
 - 零依赖，纯前端，一个静态页面
+- 两种版本：**夜图**（发光星点、会呼吸）和 **纸白**（冷暖墨线、静止、可打印）
 - 可下载 2400×3200 PNG，可直接分享链接
 - 星点会缓慢呼吸；系统开了「减少动态效果」就自动静止
 - 深色海报布局，手机和桌面都排得下
@@ -16,6 +17,7 @@
 https://qvrendy.github.io/constella/
 
 带名字直接进：`?n=你的名字`，例如 [`?n=Qvrendy`](https://qvrendy.github.io/constella/?n=Qvrendy)。
+纸白版加 `&v=paper`，例如 [`?n=Qvrendy&v=paper`](https://qvrendy.github.io/constella/?n=Qvrendy&v=paper)。
 
 ## 本地跑
 
@@ -37,6 +39,7 @@ node tests/design.test.js     # 跑测试（15 个用例）
 | 连线 | 主星取最小生成树，再补几条短边 | MST 天然不交叉，看起来就是星座而不是连线题 |
 | 配色 | OKLCH 取色，出界时二分收窄彩度 | 感知均匀、不脏；硬 clamp 会把高彩度压成灰 |
 | 底图 | 星云光斑放在画面四周 + 一条压扁的银河带 | 中间留给星座，不被自己的光晕糊掉 |
+| 纸白版 | 同一份设计对象，换一个渲染器 | 种子只由名字决定，所以两种版本是同一片星空；纸色锁暖米白、墨色锁冷蓝紫，避免名字的色相把纸带成绿色 |
 
 同一套种子还派生出一组纯装饰的天文坐标（`R.A. 16h03m / DEC +05°`），也是确定的。
 
@@ -45,11 +48,14 @@ node tests/design.test.js     # 跑测试（15 个用例）
 ```
 index.html          页面
 styles.css          样式
-src/core.js         归一化 / FNV-1a / mulberry32（纯函数，可测）
+src/core.js         归一化 / FNV-1a / mulberry32 / 文件名清洗（纯函数，可测）
 src/color.js        OKLCH → sRGB，含色域收窄
 src/design.js       名字 → 星点、连线、调色板（纯函数，可测）
-src/draw.js         canvas 绘制（底层快照 / 每帧星点 / 边框文字）
-src/app.js          交互、DPR 适配、PNG 导出
+src/ink.js          纸白版的纸与墨（纯函数，可测）
+src/grain.js        纸纹 / 颗粒纹理
+src/draw.js         夜图渲染器（发光、呼吸）
+src/draw-paper.js   纸白渲染器（墨线、静止）
+src/app.js          交互、版本切换、DPR 适配、PNG 导出
 tools/serve.mjs     本地静态服务器
 tests/design.test.js
 ```

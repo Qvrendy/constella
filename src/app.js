@@ -1,6 +1,11 @@
 import { buildDesign, CANVAS } from './design.js';
-import { drawBackground, drawStars, drawPoster } from './draw.js';
 import { safeFileName } from './core.js';
+import * as night from './draw.js';
+import * as paper from './draw-paper.js';
+
+// 两个渲染器，同一份设计对象。换的只是画法，不是星空。
+const RENDERERS = { night, paper };
+const VARIANTS = Object.keys(RENDERERS);
 
 const $ = (id) => document.getElementById(id);
 
@@ -15,6 +20,7 @@ const els = {
   hint: $('hint'),
   loading: $('loading'),
   repo: $('repo'),
+  variants: document.querySelectorAll('[data-variant]'),
 };
 
 const NAMES = [
@@ -36,6 +42,7 @@ const NAMES = [
 
 const state = {
   design: null,
+  variant: 'night',
   t0: performance.now(),
   raf: 0,
   static: null,
@@ -46,14 +53,21 @@ const state = {
   pngFor: null,
 };
 
-function readNameFromUrl() {
-  const p = new URLSearchParams(location.search);
-  return p.get('n') || '';
+const params = new URLSearchParams(location.search);
+
+function readFromUrl() {
+  const v = params.get('v');
+  return {
+    name: params.get('n') || '',
+    variant: VARIANTS.includes(v) ? v : 'night',
+  };
 }
 
 function syncUrl(name) {
   const url = new URL(location.href);
   url.searchParams.set('n', name);
+  if (state.variant === 'night') url.searchParams.delete('v');
+  else url.searchParams.set('v', state.variant);
   history.replaceState(null, '', url);
 }
 
@@ -72,13 +86,17 @@ function resize() {
   return scale;
 }
 
+const renderer = () => RENDERERS[state.variant] ?? night;
+// 纸白版是静止的：纸上不闪
+const animates = () => state.variant === 'night' && !state.reduced;
+
 function paintStatic(scale) {
   const off = document.createElement('canvas');
   off.width = els.canvas.width;
   off.height = els.canvas.height;
   const ctx = off.getContext('2d');
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  drawBackground(ctx, state.design);
+  renderer().drawBackground(ctx, state.design);
   state.static = off;
 }
 
@@ -87,7 +105,7 @@ function paintFrame(ctx, scale, t) {
   ctx.clearRect(0, 0, els.canvas.width, els.canvas.height);
   if (state.static) ctx.drawImage(state.static, 0, 0);
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  drawStars(ctx, state.design, t);
+  renderer().drawStars(ctx, state.design, t);
 }
 
 function loop() {
@@ -100,7 +118,7 @@ function loop() {
 
 function startLoop() {
   cancelAnimationFrame(state.raf);
-  if (state.reduced) {
+  if (!animates()) {
     const ctx = els.canvas.getContext('2d');
     paintFrame(ctx, els.canvas.width / CANVAS.w, 0);
     return;
@@ -125,6 +143,21 @@ function render(name, { updateUrl = true } = {}) {
   preparePng();
 }
 
+function setVariant(variant, { updateUrl = true } = {}) {
+  if (!VARIANTS.includes(variant) || variant === state.variant) return;
+  state.variant = variant;
+  for (const btn of els.variants) {
+    btn.setAttribute('aria-selected', String(btn.dataset.variant === variant));
+  }
+  const scale = resize();
+  if (scale && state.design) {
+    paintStatic(scale);
+    startLoop();
+    if (updateUrl) syncUrl(state.design.name);
+    preparePng();
+  }
+}
+
 function flash(msg, kind = 'ok') {
   els.hint.textContent = msg;
   els.hint.classList.remove('ok', 'err');
@@ -145,12 +178,15 @@ function flash(msg, kind = 'ok') {
 function preparePng() {
   if (!state.design) return;
   const design = state.design;
+  const variant = state.variant;
+  const key = `${variant}:${design.name}`;
   if (state.pngUrl) {
     URL.revokeObjectURL(state.pngUrl);
     state.pngUrl = null;
   }
-  state.pngFor = design.name;
-  state.pngName = `constella-${safeFileName(design.name)}.png`;
+  state.pngFor = key;
+  const suffix = variant === 'night' ? '' : `-${variant}`;
+  state.pngName = `constella-${safeFileName(design.name)}${suffix}.png`;
 
   try {
     const scale = 2;
@@ -159,14 +195,14 @@ function preparePng() {
     off.height = CANVAS.h * scale;
     const ctx = off.getContext('2d');
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    drawPoster(ctx, design, 0.9);
+    RENDERERS[variant].drawPoster(ctx, design, 0.9);
     off.toBlob((blob) => {
       if (!blob) {
         flash('导出失败：浏览器没能生成 PNG', 'err');
         return;
       }
-      // 生成期间名字被换掉了，这份就作废
-      if (state.pngFor !== design.name) return;
+      // 生成期间名字或版本被换掉了，这份就作废
+      if (state.pngFor !== key) return;
       state.pngUrl = URL.createObjectURL(blob);
     }, 'image/png');
   } catch (e) {
@@ -216,6 +252,8 @@ function openImage() {
 async function copyLink() {
   const url = new URL(location.href);
   if (state.design) url.searchParams.set('n', state.design.name);
+  if (state.variant === 'night') url.searchParams.delete('v');
+  else url.searchParams.set('v', state.variant);
   try {
     await navigator.clipboard.writeText(url.toString());
     flash('链接已复制');
@@ -236,6 +274,10 @@ els.shuffle.addEventListener('click', () => {
   }
   render(next);
 });
+
+for (const btn of els.variants) {
+  btn.addEventListener('click', () => setVariant(btn.dataset.variant));
+}
 
 els.download.addEventListener('click', download);
 els.openimg.addEventListener('click', openImage);
@@ -259,5 +301,10 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // 启动
-render(readNameFromUrl() || 'Qvrendy');
+const initial = readFromUrl();
+state.variant = initial.variant;
+render(initial.name || 'Qvrendy', { updateUrl: !initial.name });
+for (const btn of els.variants) {
+  btn.setAttribute('aria-selected', String(btn.dataset.variant === state.variant));
+}
 els.repo.href = 'https://github.com/Qvrendy/constella';
