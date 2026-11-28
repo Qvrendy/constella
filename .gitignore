@@ -1,0 +1,13 @@
+# 本地截图 / 导出检查产物，不提交
+_shot*.png
+_export*.html
+_export*.png
+
+# 凭据
+.secrets/
+*.token
+
+# 系统垃圾
+.DS_Store
+Thumbs.db
+node_modules/

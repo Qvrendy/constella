@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Constella · 一个名字，一张星图</title>
+    <meta name="description" content="把任何名字变成一张只属于它的星图。同一个名字，永远是同一张图。" />
+    <meta name="theme-color" content="#07080c" />
+    <meta property="og:title" content="Constella · 一个名字，一张星图" />
+    <meta property="og:description" content="输入名字，得到只属于它的星座。同名同图，可下载高清 PNG。" />
+    <meta property="og:type" content="website" />
+    <link rel="stylesheet" href="./styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2307080c'/%3E%3Ccircle cx='16' cy='14' r='4' fill='%23fff'/%3E%3Ccircle cx='9' cy='21' r='1.6' fill='%23fff'/%3E%3Ccircle cx='23' cy='20' r='1.6' fill='%23fff'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <main class="app">
+      <header class="masthead">
+        <h1>Constella</h1>
+        <p>把任何一个名字，变成一张只属于它的星图。</p>
+      </header>
+
+      <div class="poster-shell">
+        <canvas id="poster" role="img" aria-label="由名字生成的星图海报"></canvas>
+        <div class="poster-loading" id="loading">正在点亮…</div>
+      </div>
+
+      <form class="controls" id="controls" autocomplete="off">
+        <label class="field">
+          <span class="label">名字</span>
+          <input
+            id="name"
+            type="text"
+            maxlength="40"
+            placeholder="你的 GitHub ID、昵称，或任何词"
+            aria-label="输入一个名字"
+            spellcheck="false"
+          />
+        </label>
+        <button type="submit" class="btn primary">生成星图</button>
+        <button type="button" class="btn" id="shuffle" title="换一个名字">随便来一个</button>
+      </form>
+
+      <div class="actions">
+        <button type="button" class="link" id="download">下载 PNG</button>
+        <span class="dot">·</span>
+        <button type="button" class="link" id="copy">复制链接</button>
+        <span class="dot">·</span>
+        <span class="hint" id="hint">同名同图，永不变更</span>
+      </div>
+
+      <footer class="foot">
+        <span>生成式海报 · 零依赖 · 纯前端</span>
+        <a id="repo" href="https://github.com/Qvrendy" rel="noopener">GitHub</a>
+      </footer>
+    </main>
+
+    <script type="module" src="./src/app.js"></script>
+    <noscript>这个页面需要 JavaScript 才能把名字变成星星。</noscript>
+  </body>
+</html>
