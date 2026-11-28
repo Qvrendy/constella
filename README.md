@@ -1,5 +1,7 @@
 # Constella · 一个名字，一张星图
 
+[![test](https://github.com/Qvrendy/constella/actions/workflows/test.yml/badge.svg)](https://github.com/Qvrendy/constella/actions/workflows/test.yml)
+
 把任何一个名字（你的 GitHub ID、昵称、一句中文、一个 emoji）变成一张**只属于它**的星图海报。
 
 规则只有一条：**同一个名字，永远是同一张图。** 名字 → 哈希 → 种子 → 星座连线、配色、星云位置，全程确定性生成，没有任何随机数参与。
