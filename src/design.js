@@ -13,7 +13,7 @@ const BAND_ANGLES = [
   [1.15, 1.6],
 ];
 
-function pickPalette(rng, hue) {
+export function pickPalette(rng, hue) {
   const scheme = rng.int(0, 2);
   const shift =
     scheme === 0 ? [0, 150, -60] : scheme === 1 ? [0, 30, 200] : [0, 180, 90];

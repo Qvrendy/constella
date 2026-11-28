@@ -147,6 +147,22 @@ function drawStarsFor(ctx, design, ink) {
     ctx.arc(s.x, s.y, s.r * 1.45, 0, Math.PI * 2);
     ctx.fill();
   }
+
+  // 合图：每个名字标在自己的主星下面
+  if (design.annotations?.length) {
+    ctx.save();
+    ctx.font = `500 20px ${MONO}`;
+    ctx.textAlign = 'center';
+    setSpacing(ctx, '0.1em');
+    // 纸上的标签用纸色描边，压住墨线与星点
+    ctx.shadowColor = rgba(ink.paper, 0.95);
+    ctx.shadowBlur = 5;
+    ctx.fillStyle = rgba(ink.ink, 0.88);
+    for (const a of design.annotations) {
+      ctx.fillText(a.text, a.x, a.y);
+    }
+    ctx.restore();
+  }
 }
 
 /** 纸白版是静止的：纸上没有闪烁。参数 t 保留只为接口一致。 */
@@ -193,24 +209,23 @@ function drawChrome(ctx, design, ink) {
   ctx.lineTo(w - MARGIN, MARGIN + 56);
   ctx.stroke();
 
-  const name = design.name;
+  const title = design.displayName ?? design.name;
   const maxW = w - MARGIN * 2;
-  const size = fitFont(ctx, name, maxW, 116, 400, SERIF);
+  const size = fitFont(ctx, title, maxW, 116, 400, SERIF);
   setSpacing(ctx, '0.02em');
   ctx.fillStyle = rgba(ink.ink, 0.96);
   ctx.textAlign = 'left';
   ctx.font = `400 ${size}px ${SERIF}`;
-  ctx.fillText(name, MARGIN, 1408);
+  ctx.fillText(title, MARGIN, 1408);
   setSpacing(ctx, '0em');
 
+  const subtitle =
+    design.subtitle ??
+    `${design.meta.chars} CHAR${design.meta.chars > 1 ? 'S' : ''}  ·  ONE NAME, ONE SKY`;
   ctx.fillStyle = rgba(ink.inkSoft);
   ctx.font = `400 21px ${MONO}`;
   setSpacing(ctx, '0.12em');
-  ctx.fillText(
-    `${design.meta.chars} CHAR${design.meta.chars > 1 ? 'S' : ''}  ·  ONE NAME, ONE SKY`,
-    MARGIN,
-    1448,
-  );
+  ctx.fillText(subtitle, MARGIN, 1448);
 
   ctx.strokeStyle = rgba(ink.ink, 0.2);
   ctx.lineWidth = 0.8;

@@ -1,4 +1,5 @@
 import { buildDesign, CANVAS } from './design.js';
+import { buildGroupDesign, parseNames } from './group.js';
 import { safeFileName } from './core.js';
 import * as night from './draw.js';
 import * as paper from './draw-paper.js';
@@ -42,6 +43,7 @@ const NAMES = [
 
 const state = {
   design: null,
+  names: [],
   variant: 'night',
   t0: performance.now(),
   raf: 0,
@@ -63,9 +65,9 @@ function readFromUrl() {
   };
 }
 
-function syncUrl(name) {
+function syncUrl() {
   const url = new URL(location.href);
-  url.searchParams.set('n', name);
+  url.searchParams.set('n', state.names.join(','));
   if (state.variant === 'night') url.searchParams.delete('v');
   else url.searchParams.set('v', state.variant);
   history.replaceState(null, '', url);
@@ -126,18 +128,26 @@ function startLoop() {
   state.raf = requestAnimationFrame(loop);
 }
 
-function render(name, { updateUrl = true } = {}) {
-  const clean = name.trim() || 'anonymous';
-  state.design = buildDesign(clean);
+function render(raw, { updateUrl = true } = {}) {
+  const parsed = parseNames(raw);
+  state.names = parsed.length ? parsed : ['anonymous'];
+  // 两个以上名字走合图，单个名字完全沿用原来的路径
+  state.design =
+    state.names.length > 1 ? buildGroupDesign(state.names) : buildDesign(state.names[0]);
   state.t0 = performance.now();
-  els.name.value = state.design.name === 'anonymous' ? '' : state.design.name;
+  els.name.value =
+    state.names.length > 1
+      ? state.names.join(', ')
+      : state.names[0] === 'anonymous'
+        ? ''
+        : state.names[0];
   document.title = `${state.design.name} · Constella`;
 
   const scale = resize();
   if (scale) paintStatic(scale);
   startLoop();
 
-  if (updateUrl) syncUrl(clean);
+  if (updateUrl) syncUrl();
   els.loading.classList.add('is-hidden');
   // 后台把高清图准备好，点下载时才能同步触发
   preparePng();
@@ -153,7 +163,7 @@ function setVariant(variant, { updateUrl = true } = {}) {
   if (scale && state.design) {
     paintStatic(scale);
     startLoop();
-    if (updateUrl) syncUrl(state.design.name);
+    if (updateUrl) syncUrl();
     preparePng();
   }
 }
@@ -251,7 +261,7 @@ function openImage() {
 
 async function copyLink() {
   const url = new URL(location.href);
-  if (state.design) url.searchParams.set('n', state.design.name);
+  url.searchParams.set('n', state.names.join(','));
   if (state.variant === 'night') url.searchParams.delete('v');
   else url.searchParams.set('v', state.variant);
   try {

@@ -183,6 +183,25 @@ function midStar(ctx, design, s, t) {
 export function drawStars(ctx, design, t = 0) {
   for (const s of design.stars.mid) midStar(ctx, design, s, t);
   for (const s of design.stars.main) mainStar(ctx, design, s, t);
+  drawAnnotations(ctx, design);
+}
+
+/** 合图时每个名字标在自己的主星下面。 */
+function drawAnnotations(ctx, design) {
+  if (!design.annotations?.length) return;
+  const p = design.palette;
+  ctx.save();
+  ctx.font = `500 20px ${MONO}`;
+  ctx.textAlign = 'center';
+  setSpacing(ctx, '0.1em');
+  // 标签可能压在星点或连线上，加一层暗影保证可读
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+  ctx.shadowBlur = 9;
+  ctx.fillStyle = rgba(p.ink, 0.9);
+  for (const a of design.annotations) {
+    ctx.fillText(a.text, a.x, a.y);
+  }
+  ctx.restore();
 }
 
 function fitFont(ctx, text, maxWidth, startSize, weight, family) {
@@ -216,24 +235,23 @@ function drawChrome(ctx, design) {
   setSpacing(ctx, '0em');
 
   // 名字
-  const name = design.name;
+  const title = design.displayName ?? design.name;
   const maxW = w - MARGIN * 2;
-  const size = fitFont(ctx, name, maxW, 116, 400, SERIF);
+  const size = fitFont(ctx, title, maxW, 116, 400, SERIF);
   setSpacing(ctx, '0.02em');
   ctx.fillStyle = rgba(p.ink, 0.97);
   ctx.textAlign = 'left';
   ctx.font = `400 ${size}px ${SERIF}`;
-  ctx.fillText(name, MARGIN, 1408);
+  ctx.fillText(title, MARGIN, 1408);
   setSpacing(ctx, '0em');
 
+  const subtitle =
+    design.subtitle ??
+    `${design.meta.chars} CHAR${design.meta.chars > 1 ? 'S' : ''}  ·  ONE NAME, ONE SKY`;
   ctx.fillStyle = rgba(p.inkDim, 0.9);
   ctx.font = `400 21px ${MONO}`;
   setSpacing(ctx, '0.12em');
-  ctx.fillText(
-    `${design.meta.chars} CHAR${design.meta.chars > 1 ? 'S' : ''}  ·  ONE NAME, ONE SKY`,
-    MARGIN,
-    1448,
-  );
+  ctx.fillText(subtitle, MARGIN, 1448);
 
   ctx.strokeStyle = rgba(p.ink, 0.14);
   ctx.beginPath();
