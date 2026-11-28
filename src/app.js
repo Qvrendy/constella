@@ -18,6 +18,7 @@ const els = {
   form: $('controls'),
   shuffle: $('shuffle'),
   download: $('download'),
+  downloadJpg: $('downloadjpg'),
   openimg: $('openimg'),
   copy: $('copy'),
   hint: $('hint'),
@@ -53,10 +54,12 @@ const state = {
   raf: 0,
   static: null,
   reduced: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-  // 预生成的高清 PNG：点按钮时才能同步触发下载，不丢用户手势
+  // 预生成的高清图：点按钮时才能同步触发下载，不丢用户手势
   pngUrl: null,
   pngName: null,
-  pngFor: null,
+  jpgUrl: null,
+  jpgName: null,
+  exportFor: null,
 };
 
 const params = new URLSearchParams(location.search);
@@ -170,7 +173,7 @@ function render(raw, { updateUrl = true } = {}) {
   if (updateUrl) syncUrl();
   els.loading.classList.add('is-hidden');
   // 后台把高清图准备好，点下载时才能同步触发
-  preparePng();
+  prepareExports();
 }
 
 function syncButtons() {
@@ -189,7 +192,7 @@ function repaint() {
   paintStatic(scale);
   startLoop();
   syncUrl();
-  preparePng();
+  prepareExports();
 }
 
 function setVariant(variant) {
@@ -218,25 +221,33 @@ function flash(msg, kind = 'ok') {
 }
 
 /**
- * 预生成高清 PNG（海报 2 倍、壁纸 1.6 倍）。
+ * 预生成两份产物：PNG（无损，印刷用）和 JPEG（q0.92，分享用）。
+ * PNG 体积压不下来 —— 实测纸白版 2400×3200 有 ~12 MB，因为颗粒和渐变抖动
+ * 让每个像素都不同，PNG 的滤波几乎失效；同一张图存 JPEG 只有 ~0.85 MB。
+ * 所以两条路都留：要印拿 PNG，要发人拿 JPG。
+ *
  * 关键在"提前"：toBlob 是异步的，等到回调里再 a.click()，
  * 浏览器眼中的用户手势可能已经过期，下载会被静默拦掉。
  * 所以渲染好、存成 blob URL，点按钮时同步触发。
  */
-function preparePng() {
+function prepareExports() {
   if (!state.design) return;
   const design = state.design;
   const variant = state.variant;
   const L = layout();
   const key = `${variant}:${state.aspect}:${design.name}`;
-  if (state.pngUrl) {
-    URL.revokeObjectURL(state.pngUrl);
-    state.pngUrl = null;
+  for (const k of ['pngUrl', 'jpgUrl']) {
+    if (state[k]) {
+      URL.revokeObjectURL(state[k]);
+      state[k] = null;
+    }
   }
-  state.pngFor = key;
+  state.exportFor = key;
   const suffix =
     (variant === 'night' ? '' : `-${variant}`) + (state.aspect === 'poster' ? '' : `-${state.aspect}`);
-  state.pngName = `constella-${safeFileName(design.name)}${suffix}.png`;
+  const base = `constella-${safeFileName(design.name)}${suffix}`;
+  state.pngName = `${base}.png`;
+  state.jpgName = `${base}.jpg`;
 
   try {
     const q = L.exportScale;
@@ -246,15 +257,21 @@ function preparePng() {
     const ctx = off.getContext('2d');
     ctx.setTransform(q, 0, 0, q, 0, 0);
     RENDERERS[variant].drawPoster(ctx, design, 0.9, L);
+
     off.toBlob((blob) => {
       if (!blob) {
         flash('导出失败：浏览器没能生成 PNG', 'err');
         return;
       }
       // 生成期间名字、版本或画幅被换掉了，这份就作废
-      if (state.pngFor !== key) return;
+      if (state.exportFor !== key) return;
       state.pngUrl = URL.createObjectURL(blob);
     }, 'image/png');
+
+    off.toBlob((blob) => {
+      if (!blob || state.exportFor !== key) return;
+      state.jpgUrl = URL.createObjectURL(blob);
+    }, 'image/jpeg', 0.92);
   } catch (e) {
     flash(`导出准备失败：${e.message}`, 'err');
   }
@@ -273,16 +290,18 @@ function triggerDownload(url, filename) {
   a.remove();
 }
 
-function download() {
+function download(kind = 'png') {
   if (!state.design) return;
-  if (!state.pngUrl) {
-    preparePng();
+  const url = kind === 'jpg' ? state.jpgUrl : state.pngUrl;
+  const name = kind === 'jpg' ? state.jpgName : state.pngName;
+  if (!url) {
+    prepareExports();
     flash('高清图还在生成，一秒后再点一次');
     return;
   }
   try {
-    triggerDownload(state.pngUrl, state.pngName);
-    flash('已开始下载，检查你的下载文件夹');
+    triggerDownload(url, name);
+    flash(`已开始下载 ${name}`);
   } catch (e) {
     flash(`下载失败：${e.message}，点「打开图片」另存`, 'err');
   }
@@ -291,7 +310,7 @@ function download() {
 /** 兜底通道：直接把图开在新标签页，任何浏览器都能右键另存。 */
 function openImage() {
   if (!state.pngUrl) {
-    preparePng();
+    prepareExports();
     flash('高清图还在生成，一秒后再点一次');
     return;
   }
@@ -334,7 +353,8 @@ for (const btn of els.aspects) {
   btn.addEventListener('click', () => setAspect(btn.dataset.aspect));
 }
 
-els.download.addEventListener('click', download);
+els.download.addEventListener('click', () => download('png'));
+els.downloadJpg.addEventListener('click', () => download('jpg'));
 els.openimg.addEventListener('click', openImage);
 els.copy.addEventListener('click', copyLink);
 
