@@ -36,6 +36,16 @@ https://qvrendy.github.io/constella/
 [`?n=Qvrendy&a=square`](https://qvrendy.github.io/constella/?n=Qvrendy&a=square)、
 [`?n=Qvrendy&a=story`](https://qvrendy.github.io/constella/?n=Qvrendy&a=story)。
 
+## 三种画幅
+
+<p align="center">
+  <img src="docs/preview-square.jpg" width="30%" alt="1:1 头像" />
+  <img src="docs/preview-story.jpg" width="28%" alt="9:16 壁纸" />
+  <img src="docs/preview-night.jpg" width="30%" alt="3:4 海报" />
+</p>
+
+<p align="center"><sub>1:1 头像 · 9:16 壁纸 · 3:4 海报 —— 同一颗种子，只是取景不同。</sub></p>
+
 ## 本地跑
 
 ES module 不能用 `file://` 打开，需要起一个静态服务器（内置了一个，零依赖）：
