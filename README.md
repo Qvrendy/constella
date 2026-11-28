@@ -6,6 +6,13 @@
 
 规则只有一条：**同一个名字，永远是同一张图。** 名字 → 哈希 → 种子 → 星座连线、配色、星云位置，全程确定性生成，没有任何随机数参与。
 
+<p align="center">
+  <img src="docs/preview-night.jpg" width="45%" alt="夜图：Qvrendy 的星图" />
+  <img src="docs/preview-paper.jpg" width="45%" alt="纸白：Qvrendy 的星图" />
+</p>
+
+<p align="center"><sub>同一个名字「Qvrendy」：左边夜图，右边纸白。星点位置完全一致 —— 换的只是渲染器，不是星空。</sub></p>
+
 - 零依赖，纯前端，一个静态页面
 - 两种版本：**夜图**（发光星点、会呼吸）和 **纸白**（冷暖墨线、静止、可打印）
 - 可下载 2400×3200 PNG，可直接分享链接
