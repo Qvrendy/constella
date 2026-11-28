@@ -69,3 +69,14 @@ export function round(v, digits = 4) {
   const f = 10 ** digits;
   return Math.round(v * f) / f;
 }
+
+/** 名字转成安全的文件名：保留字母数字下划线连字符，其余换成 -，并限长。 */
+export function safeFileName(name, fallback = 'anon') {
+  const chars = Array.from(String(name ?? ''));
+  const cleaned = chars
+    .map((ch) => (/[\p{L}\p{N}_-]/u.test(ch) ? ch : '-'))
+    .join('')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+  return Array.from(cleaned).slice(0, 40).join('') || fallback;
+}

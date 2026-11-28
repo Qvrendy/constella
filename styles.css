@@ -212,6 +212,10 @@ input[type="text"]:focus {
   color: #9ee6b8;
 }
 
+.hint.err {
+  color: #ff9d9d;
+}
+
 .foot {
   display: flex;
   gap: 1.4rem;

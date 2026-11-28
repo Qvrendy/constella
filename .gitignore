@@ -1,6 +1,6 @@
 # 本地截图 / 导出检查产物，不提交
 _shot*.png
-_export*.html
+_*.html
 _export*.png
 
 # 凭据

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { fnv1a, makeRng, mulberry32, normalizeName, seedOf, toHex } from '../src/core.js';
+import { fnv1a, makeRng, mulberry32, normalizeName, safeFileName, seedOf, toHex } from '../src/core.js';
 import { oklchToSrgb255, rotateHue } from '../src/color.js';
 import { buildDesign, CANVAS } from '../src/design.js';
 
@@ -34,6 +34,17 @@ test('同一字符串的种子稳定，salt 不同则分离', () => {
 test('toHex 固定 8 位大写', () => {
   assert.equal(toHex(0x1), '00000001');
   assert.match(toHex(fnv1a('x')), /^[0-9A-F]{8}$/);
+});
+
+test('safeFileName 只留安全字符，且不产生连续连字符', () => {
+  assert.equal(safeFileName('Qvrendy'), 'Qvrendy');
+  assert.equal(safeFileName('半夜三点'), '半夜三点');
+  assert.equal(safeFileName('a b/c:d*e'), 'a-b-c-d-e');
+  assert.equal(safeFileName('  ***  '), 'anon');
+  assert.equal(safeFileName(''), 'anon');
+  assert.equal(safeFileName(null), 'anon');
+  assert.equal(safeFileName('🌟'), 'anon');
+  assert.ok(Array.from(safeFileName('x'.repeat(99))).length <= 40);
 });
 
 test('mulberry32 落在 [0,1)，同种子同序列', () => {

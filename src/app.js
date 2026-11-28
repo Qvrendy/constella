@@ -1,5 +1,6 @@
 import { buildDesign, CANVAS } from './design.js';
 import { drawBackground, drawStars, drawPoster } from './draw.js';
+import { safeFileName } from './core.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -9,6 +10,7 @@ const els = {
   form: $('controls'),
   shuffle: $('shuffle'),
   download: $('download'),
+  openimg: $('openimg'),
   copy: $('copy'),
   hint: $('hint'),
   loading: $('loading'),
@@ -38,6 +40,10 @@ const state = {
   raf: 0,
   static: null,
   reduced: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  // 预生成的高清 PNG：点按钮时才能同步触发下载，不丢用户手势
+  pngUrl: null,
+  pngName: null,
+  pngFor: null,
 };
 
 function readNameFromUrl() {
@@ -115,39 +121,96 @@ function render(name, { updateUrl = true } = {}) {
 
   if (updateUrl) syncUrl(clean);
   els.loading.classList.add('is-hidden');
+  // 后台把高清图准备好，点下载时才能同步触发
+  preparePng();
 }
 
-function flash(msg) {
+function flash(msg, kind = 'ok') {
   els.hint.textContent = msg;
-  els.hint.classList.add('ok');
+  els.hint.classList.remove('ok', 'err');
+  els.hint.classList.add(kind);
   clearTimeout(flash.timer);
   flash.timer = setTimeout(() => {
     els.hint.textContent = '同名同图，永不变更';
-    els.hint.classList.remove('ok');
-  }, 2200);
+    els.hint.classList.remove('ok', 'err');
+  }, 2600);
 }
 
-/** 导出 2400×3200 的 PNG，2 倍于设计稿，够印刷小样。 */
+/**
+ * 预生成 2400×3200 的 PNG（2 倍于设计稿）。
+ * 关键在"提前"：toBlob 是异步的，等到回调里再 a.click()，
+ * 浏览器眼中的用户手势可能已经过期，下载会被静默拦掉。
+ * 所以渲染好、存成 blob URL，点按钮时同步触发。
+ */
+function preparePng() {
+  if (!state.design) return;
+  const design = state.design;
+  if (state.pngUrl) {
+    URL.revokeObjectURL(state.pngUrl);
+    state.pngUrl = null;
+  }
+  state.pngFor = design.name;
+  state.pngName = `constella-${safeFileName(design.name)}.png`;
+
+  try {
+    const scale = 2;
+    const off = document.createElement('canvas');
+    off.width = CANVAS.w * scale;
+    off.height = CANVAS.h * scale;
+    const ctx = off.getContext('2d');
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    drawPoster(ctx, design, 0.9);
+    off.toBlob((blob) => {
+      if (!blob) {
+        flash('导出失败：浏览器没能生成 PNG', 'err');
+        return;
+      }
+      // 生成期间名字被换掉了，这份就作废
+      if (state.pngFor !== design.name) return;
+      state.pngUrl = URL.createObjectURL(blob);
+    }, 'image/png');
+  } catch (e) {
+    flash(`导出准备失败：${e.message}`, 'err');
+  }
+}
+
+function triggerDownload(url, filename) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.rel = 'noopener';
+  // 不支持 download 属性的浏览器会开新标签页，至少能看到图
+  a.target = '_blank';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
 function download() {
   if (!state.design) return;
-  const scale = 2;
-  const off = document.createElement('canvas');
-  off.width = CANVAS.w * scale;
-  off.height = CANVAS.h * scale;
-  const ctx = off.getContext('2d');
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  drawPoster(ctx, state.design, 0.9);
+  if (!state.pngUrl) {
+    preparePng();
+    flash('高清图还在生成，一秒后再点一次');
+    return;
+  }
+  try {
+    triggerDownload(state.pngUrl, state.pngName);
+    flash('已开始下载，检查你的下载文件夹');
+  } catch (e) {
+    flash(`下载失败：${e.message}，点「打开图片」另存`, 'err');
+  }
+}
 
-  off.toBlob((blob) => {
-    if (!blob) return;
-    const a = document.createElement('a');
-    const safe = state.design.name.replace(/[^\p{L}\p{N}_-]+/gu, '-').slice(0, 40) || 'constella';
-    a.href = URL.createObjectURL(blob);
-    a.download = `constella-${safe}.png`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    flash('已保存 PNG');
-  }, 'image/png');
+/** 兜底通道：直接把图开在新标签页，任何浏览器都能右键另存。 */
+function openImage() {
+  if (!state.pngUrl) {
+    preparePng();
+    flash('高清图还在生成，一秒后再点一次');
+    return;
+  }
+  const win = window.open(state.pngUrl, '_blank', 'noopener');
+  if (!win) flash('新标签页被拦截了，允许弹窗后重试', 'err');
 }
 
 async function copyLink() {
@@ -175,6 +238,7 @@ els.shuffle.addEventListener('click', () => {
 });
 
 els.download.addEventListener('click', download);
+els.openimg.addEventListener('click', openImage);
 els.copy.addEventListener('click', copyLink);
 
 let resizeTimer = 0;
