@@ -27,9 +27,16 @@
         <div class="poster-loading" id="loading">正在点亮…</div>
       </div>
 
-      <div class="variants" role="tablist" aria-label="版本">
-        <button type="button" role="tab" data-variant="night" aria-selected="true">夜图</button>
-        <button type="button" role="tab" data-variant="paper" aria-selected="false">纸白</button>
+      <div class="modes">
+        <div class="variants" role="tablist" aria-label="版本">
+          <button type="button" role="tab" data-variant="night" aria-selected="true">夜图</button>
+          <button type="button" role="tab" data-variant="paper" aria-selected="false">纸白</button>
+        </div>
+        <div class="variants" role="tablist" aria-label="画幅">
+          <button type="button" role="tab" data-aspect="poster" aria-selected="true">3:4</button>
+          <button type="button" role="tab" data-aspect="square" aria-selected="false">1:1</button>
+          <button type="button" role="tab" data-aspect="story" aria-selected="false">9:16</button>
+        </div>
       </div>
 
       <form class="controls" id="controls" autocomplete="off">

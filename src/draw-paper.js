@@ -1,14 +1,12 @@
 // 纸白版渲染器：同一份设计（同样的种子、同样的星点、同样的连线），
 // 换成墨与纸的语法。没有光晕、没有闪烁 —— 纸上不会发光。
 
-import { CANVAS } from './design.js';
+import { ASPECTS } from './layout.js';
 import { inkPalette } from './ink.js';
 import { rgba } from './color.js';
 import { makeRng, seedOf } from './core.js';
 import { grainPattern } from './grain.js';
 
-const MARGIN = 92;
-const FRAME = 56;
 const SERIF = '"Georgia", "Songti SC", "Noto Serif SC", "STSong", serif';
 const MONO = '"SF Mono", ui-monospace, "Cascadia Code", Consolas, "Noto Sans Mono", monospace';
 
@@ -20,17 +18,25 @@ function setSpacing(ctx, value) {
   }
 }
 
+/** 进入设计坐标系（1200×1600）。 */
+function enterDesign(ctx, L) {
+  ctx.save();
+  ctx.translate(L.offsetX, L.offsetY);
+  ctx.scale(L.scale, L.scale);
+  return () => ctx.restore();
+}
+
 /** 纸面上的水渍/晕染，位置由种子决定，每个名字不一样但永远一样。 */
-function washes(design) {
+function washes(design, L) {
   const rng = makeRng(seedOf(design.name, 'paper-wash'));
   const start = rng.float(0, Math.PI * 2);
   return [0, 1].map((i) => {
     const a = start + i * 2.4;
-    const dist = rng.float(0.3, 0.6) * CANVAS.w;
+    const dist = rng.float(0.3, 0.6) * L.w;
     return {
-      x: CANVAS.w / 2 + Math.cos(a) * dist,
-      y: CANVAS.h / 2 + Math.sin(a) * dist,
-      r: rng.float(0.34, 0.58) * CANVAS.w,
+      x: L.w / 2 + Math.cos(a) * dist,
+      y: L.h / 2 + Math.sin(a) * dist,
+      r: rng.float(0.34, 0.58) * L.w,
       a: rng.float(0.05, 0.1),
     };
   });
@@ -39,7 +45,6 @@ function washes(design) {
 function drawEdges(ctx, design, ink) {
   ctx.save();
   ctx.lineCap = 'round';
-  ctx.strokeStyle = rgba(ink.ink, 0.55);
   for (const e of design.edges) {
     const a = design.stars.main[e.a];
     const b = design.stars.main[e.b];
@@ -53,7 +58,7 @@ function drawEdges(ctx, design, ink) {
   ctx.restore();
 }
 
-function drawGrain(ctx, design) {
+function drawGrain(ctx, design, L) {
   const pattern = grainPattern(ctx, `paper:${design.name}`);
   if (!pattern) return;
   ctx.save();
@@ -61,13 +66,13 @@ function drawGrain(ctx, design) {
   ctx.globalCompositeOperation = 'multiply';
   ctx.globalAlpha = 0.05;
   ctx.fillStyle = pattern;
-  ctx.fillRect(0, 0, CANVAS.w, CANVAS.h);
+  ctx.fillRect(0, 0, L.w, L.h);
   ctx.restore();
 }
 
-export function drawBackground(ctx, design) {
+export function drawBackground(ctx, design, L = ASPECTS.poster) {
   const ink = inkPalette(design.seed);
-  const { w, h } = CANVAS;
+  const { w, h } = L;
 
   const paper = ctx.createLinearGradient(0, 0, 0, h);
   paper.addColorStop(0, rgba(ink.paper));
@@ -92,7 +97,7 @@ export function drawBackground(ctx, design) {
 
   ctx.save();
   ctx.globalCompositeOperation = 'multiply';
-  for (const blob of washes(design)) {
+  for (const blob of washes(design, L)) {
     const g = ctx.createRadialGradient(blob.x, blob.y, 0, blob.x, blob.y, blob.r);
     g.addColorStop(0, rgba(ink.wash, blob.a * 1.6));
     g.addColorStop(1, rgba(ink.wash, 0));
@@ -101,7 +106,9 @@ export function drawBackground(ctx, design) {
   }
   ctx.restore();
 
-  // 尘埃：纸上就是细小的墨点
+  // 尘埃 + 连线：在设计坐标系里，跟着画幅缩放/裁切
+  const leave = enterDesign(ctx, L);
+
   ctx.save();
   for (const s of design.stars.dust) {
     ctx.fillStyle = rgba(ink.ink, s.a * 0.26);
@@ -112,6 +119,7 @@ export function drawBackground(ctx, design) {
   ctx.restore();
 
   drawEdges(ctx, design, ink);
+  leave();
 
   // 边缘一点点暖色压角，像纸被翻过
   const vig = ctx.createRadialGradient(w / 2, h * 0.5, h * 0.34, w / 2, h * 0.5, h * 0.85);
@@ -123,8 +131,8 @@ export function drawBackground(ctx, design) {
   ctx.fillRect(0, 0, w, h);
   ctx.restore();
 
-  drawGrain(ctx, design);
-  drawChrome(ctx, design, ink);
+  drawGrain(ctx, design, L);
+  drawChrome(ctx, design, ink, L);
 }
 
 function drawStarsFor(ctx, design, ink) {
@@ -166,84 +174,88 @@ function drawStarsFor(ctx, design, ink) {
 }
 
 /** 纸白版是静止的：纸上没有闪烁。参数 t 保留只为接口一致。 */
-export function drawStars(ctx, design, _t = 0) {
+export function drawStars(ctx, design, _t = 0, L = ASPECTS.poster) {
+  const leave = enterDesign(ctx, L);
   drawStarsFor(ctx, design, inkPalette(design.seed));
+  leave();
 }
 
 function fitFont(ctx, text, maxWidth, startSize, weight, family) {
   let size = startSize;
   for (let i = 0; i < 40; i += 1) {
     ctx.font = `${weight} ${size}px ${family}`;
-    if (ctx.measureText(text).width <= maxWidth || size <= 26) break;
+    if (ctx.measureText(text).width <= maxWidth || size <= 22) break;
     size *= 0.94;
   }
   return size;
 }
 
-function drawChrome(ctx, design, ink) {
-  const { w, h } = CANVAS;
+function drawChrome(ctx, design, ink, L) {
+  const { w, h, margin: M, frame: F } = L;
 
   // 双线边框：外粗内细，印刷品的做法
   ctx.strokeStyle = rgba(ink.ink, 0.34);
   ctx.lineWidth = 1.1;
-  ctx.strokeRect(FRAME, FRAME, w - FRAME * 2, h - FRAME * 2);
+  ctx.strokeRect(F, F, w - F * 2, h - F * 2);
   ctx.strokeStyle = rgba(ink.ink, 0.12);
   ctx.lineWidth = 0.6;
-  ctx.strokeRect(FRAME + 9, FRAME + 9, w - (FRAME + 9) * 2, h - (FRAME + 9) * 2);
+  ctx.strokeRect(F + 9, F + 9, w - (F + 9) * 2, h - (F + 9) * 2);
 
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = rgba(ink.inkFaint);
   ctx.font = `500 17px ${MONO}`;
   setSpacing(ctx, '0.34em');
   ctx.textAlign = 'left';
-  ctx.fillText('C O N S T E L L A', MARGIN, MARGIN + 30);
+  ctx.fillText('C O N S T E L L A', M, M + 30);
   ctx.textAlign = 'right';
-  ctx.fillText(`SEED ${design.hashHex}`, w - MARGIN, MARGIN + 30);
+  ctx.fillText(`SEED ${design.hashHex}`, w - M, M + 30);
   setSpacing(ctx, '0em');
 
   // 头部细线
   ctx.strokeStyle = rgba(ink.ink, 0.14);
   ctx.lineWidth = 0.7;
   ctx.beginPath();
-  ctx.moveTo(MARGIN, MARGIN + 56);
-  ctx.lineTo(w - MARGIN, MARGIN + 56);
+  ctx.moveTo(M, M + 56);
+  ctx.lineTo(w - M, M + 56);
   ctx.stroke();
 
   const title = design.displayName ?? design.name;
-  const maxW = w - MARGIN * 2;
-  const size = fitFont(ctx, title, maxW, 116, 400, SERIF);
+  const maxW = w - M * 2;
+  const size = fitFont(ctx, title, maxW, L.titleSize, 400, SERIF);
   setSpacing(ctx, '0.02em');
   ctx.fillStyle = rgba(ink.ink, 0.96);
   ctx.textAlign = 'left';
   ctx.font = `400 ${size}px ${SERIF}`;
-  ctx.fillText(title, MARGIN, 1408);
+  ctx.fillText(title, M, L.titleY);
   setSpacing(ctx, '0em');
 
   const subtitle =
     design.subtitle ??
     `${design.meta.chars} CHAR${design.meta.chars > 1 ? 'S' : ''}  ·  ONE NAME, ONE SKY`;
   ctx.fillStyle = rgba(ink.inkSoft);
-  ctx.font = `400 21px ${MONO}`;
+  ctx.font = `400 ${L.metaSize}px ${MONO}`;
   setSpacing(ctx, '0.12em');
-  ctx.fillText(subtitle, MARGIN, 1448);
+  ctx.fillText(subtitle, M, L.metaY);
 
   ctx.strokeStyle = rgba(ink.ink, 0.2);
   ctx.lineWidth = 0.8;
   ctx.beginPath();
-  ctx.moveTo(MARGIN, 1478);
-  ctx.lineTo(w - MARGIN, 1478);
+  ctx.moveTo(M, L.ruleY);
+  ctx.lineTo(w - M, L.ruleY);
   ctx.stroke();
 
-  ctx.fillStyle = rgba(ink.accent, 0.85);
-  ctx.font = `400 18px ${MONO}`;
-  ctx.fillText(`R.A. ${design.coords.ra}`, MARGIN, 1512);
-  ctx.textAlign = 'right';
-  ctx.fillStyle = rgba(ink.inkFaint);
-  ctx.fillText(`DEC ${design.coords.dec}`, w - MARGIN, 1512);
+  if (L.showCoords && L.coordsY) {
+    ctx.fillStyle = rgba(ink.accent, 0.85);
+    ctx.font = `400 18px ${MONO}`;
+    ctx.fillText(`R.A. ${design.coords.ra}`, M, L.coordsY);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = rgba(ink.inkFaint);
+    ctx.fillText(`DEC ${design.coords.dec}`, w - M, L.coordsY);
+  }
   setSpacing(ctx, '0em');
 }
 
-export function drawPoster(ctx, design, _t = 0) {
-  drawBackground(ctx, design);
-  drawStarsFor(ctx, design, inkPalette(design.seed));
+export function drawPoster(ctx, design, _t = 0, L = ASPECTS.poster) {
+  drawBackground(ctx, design, L);
+  drawStars(ctx, design, _t, L);
 }

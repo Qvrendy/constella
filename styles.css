@@ -93,6 +93,13 @@ body {
   pointer-events: none;
 }
 
+.modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+}
+
 .variants {
   display: inline-flex;
   border: 1px solid var(--line);

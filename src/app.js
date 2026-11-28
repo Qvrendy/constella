@@ -1,6 +1,7 @@
-import { buildDesign, CANVAS } from './design.js';
+import { buildDesign } from './design.js';
 import { buildGroupDesign, parseNames } from './group.js';
 import { safeFileName } from './core.js';
+import { ASPECT_IDS, getAspect } from './layout.js';
 import * as night from './draw.js';
 import * as paper from './draw-paper.js';
 
@@ -11,6 +12,7 @@ const VARIANTS = Object.keys(RENDERERS);
 const $ = (id) => document.getElementById(id);
 
 const els = {
+  shell: document.querySelector('.poster-shell'),
   canvas: $('poster'),
   name: $('name'),
   form: $('controls'),
@@ -22,6 +24,7 @@ const els = {
   loading: $('loading'),
   repo: $('repo'),
   variants: document.querySelectorAll('[data-variant]'),
+  aspects: document.querySelectorAll('[data-aspect]'),
 };
 
 const NAMES = [
@@ -45,6 +48,7 @@ const state = {
   design: null,
   names: [],
   variant: 'night',
+  aspect: 'poster',
   t0: performance.now(),
   raf: 0,
   static: null,
@@ -59,9 +63,11 @@ const params = new URLSearchParams(location.search);
 
 function readFromUrl() {
   const v = params.get('v');
+  const a = params.get('a');
   return {
     name: params.get('n') || '',
     variant: VARIANTS.includes(v) ? v : 'night',
+    aspect: ASPECT_IDS.includes(a) ? a : 'poster',
   };
 }
 
@@ -70,17 +76,33 @@ function syncUrl() {
   url.searchParams.set('n', state.names.join(','));
   if (state.variant === 'night') url.searchParams.delete('v');
   else url.searchParams.set('v', state.variant);
+  if (state.aspect === 'poster') url.searchParams.delete('a');
+  else url.searchParams.set('a', state.aspect);
   history.replaceState(null, '', url);
 }
 
-/** 画布按容器尺寸 × DPR 分配物理像素，绘制坐标系永远是 1200×1600。 */
+const layout = () => getAspect(state.aspect);
+const renderer = () => RENDERERS[state.variant] ?? night;
+// 纸白版是静止的：纸上不闪
+const animates = () => state.variant === 'night' && !state.reduced;
+
+/** 画幅切换要同时改画布的 CSS 形状，否则会被拉伸。 */
+function applyShell() {
+  const L = layout();
+  els.shell.style.aspectRatio = `${L.w} / ${L.h}`;
+  // 高度最多占 72vh，宽度再受 92vw 限制
+  els.shell.style.width = `min(92vw, ${((72 * L.w) / L.h).toFixed(2)}vh)`;
+}
+
+/** 画布按容器尺寸 × DPR 分配物理像素，绘制坐标系始终是画幅自身的 w×h。 */
 function resize() {
+  const L = layout();
   const rect = els.canvas.getBoundingClientRect();
   if (!rect.width) return 0;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const scale = (rect.width * dpr) / CANVAS.w;
-  const w = Math.round(CANVAS.w * scale);
-  const h = Math.round(CANVAS.h * scale);
+  const scale = (rect.width * dpr) / L.w;
+  const w = Math.round(L.w * scale);
+  const h = Math.round(L.h * scale);
   if (els.canvas.width !== w || els.canvas.height !== h) {
     els.canvas.width = w;
     els.canvas.height = h;
@@ -88,17 +110,13 @@ function resize() {
   return scale;
 }
 
-const renderer = () => RENDERERS[state.variant] ?? night;
-// 纸白版是静止的：纸上不闪
-const animates = () => state.variant === 'night' && !state.reduced;
-
 function paintStatic(scale) {
   const off = document.createElement('canvas');
   off.width = els.canvas.width;
   off.height = els.canvas.height;
   const ctx = off.getContext('2d');
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  renderer().drawBackground(ctx, state.design);
+  renderer().drawBackground(ctx, state.design, layout());
   state.static = off;
 }
 
@@ -107,13 +125,14 @@ function paintFrame(ctx, scale, t) {
   ctx.clearRect(0, 0, els.canvas.width, els.canvas.height);
   if (state.static) ctx.drawImage(state.static, 0, 0);
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  renderer().drawStars(ctx, state.design, t);
+  renderer().drawStars(ctx, state.design, t, layout());
 }
 
 function loop() {
   state.raf = requestAnimationFrame(loop);
   const ctx = els.canvas.getContext('2d');
-  const scale = els.canvas.width / CANVAS.w;
+  const L = layout();
+  const scale = els.canvas.width / L.w;
   const t = (performance.now() - state.t0) / 1000;
   paintFrame(ctx, scale, t);
 }
@@ -122,7 +141,7 @@ function startLoop() {
   cancelAnimationFrame(state.raf);
   if (!animates()) {
     const ctx = els.canvas.getContext('2d');
-    paintFrame(ctx, els.canvas.width / CANVAS.w, 0);
+    paintFrame(ctx, els.canvas.width / layout().w, 0);
     return;
   }
   state.raf = requestAnimationFrame(loop);
@@ -143,6 +162,7 @@ function render(raw, { updateUrl = true } = {}) {
         : state.names[0];
   document.title = `${state.design.name} · Constella`;
 
+  applyShell();
   const scale = resize();
   if (scale) paintStatic(scale);
   startLoop();
@@ -153,19 +173,37 @@ function render(raw, { updateUrl = true } = {}) {
   preparePng();
 }
 
-function setVariant(variant, { updateUrl = true } = {}) {
+function syncButtons() {
+  for (const btn of els.variants) {
+    btn.setAttribute('aria-selected', String(btn.dataset.variant === state.variant));
+  }
+  for (const btn of els.aspects) {
+    btn.setAttribute('aria-selected', String(btn.dataset.aspect === state.aspect));
+  }
+}
+
+function repaint() {
+  applyShell();
+  const scale = resize();
+  if (!scale || !state.design) return;
+  paintStatic(scale);
+  startLoop();
+  syncUrl();
+  preparePng();
+}
+
+function setVariant(variant) {
   if (!VARIANTS.includes(variant) || variant === state.variant) return;
   state.variant = variant;
-  for (const btn of els.variants) {
-    btn.setAttribute('aria-selected', String(btn.dataset.variant === variant));
-  }
-  const scale = resize();
-  if (scale && state.design) {
-    paintStatic(scale);
-    startLoop();
-    if (updateUrl) syncUrl();
-    preparePng();
-  }
+  syncButtons();
+  repaint();
+}
+
+function setAspect(aspect) {
+  if (!ASPECT_IDS.includes(aspect) || aspect === state.aspect) return;
+  state.aspect = aspect;
+  syncButtons();
+  repaint();
 }
 
 function flash(msg, kind = 'ok') {
@@ -180,7 +218,7 @@ function flash(msg, kind = 'ok') {
 }
 
 /**
- * 预生成 2400×3200 的 PNG（2 倍于设计稿）。
+ * 预生成高清 PNG（海报 2 倍、壁纸 1.6 倍）。
  * 关键在"提前"：toBlob 是异步的，等到回调里再 a.click()，
  * 浏览器眼中的用户手势可能已经过期，下载会被静默拦掉。
  * 所以渲染好、存成 blob URL，点按钮时同步触发。
@@ -189,29 +227,31 @@ function preparePng() {
   if (!state.design) return;
   const design = state.design;
   const variant = state.variant;
-  const key = `${variant}:${design.name}`;
+  const L = layout();
+  const key = `${variant}:${state.aspect}:${design.name}`;
   if (state.pngUrl) {
     URL.revokeObjectURL(state.pngUrl);
     state.pngUrl = null;
   }
   state.pngFor = key;
-  const suffix = variant === 'night' ? '' : `-${variant}`;
+  const suffix =
+    (variant === 'night' ? '' : `-${variant}`) + (state.aspect === 'poster' ? '' : `-${state.aspect}`);
   state.pngName = `constella-${safeFileName(design.name)}${suffix}.png`;
 
   try {
-    const scale = 2;
+    const q = L.exportScale;
     const off = document.createElement('canvas');
-    off.width = CANVAS.w * scale;
-    off.height = CANVAS.h * scale;
+    off.width = Math.round(L.w * q);
+    off.height = Math.round(L.h * q);
     const ctx = off.getContext('2d');
-    ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    RENDERERS[variant].drawPoster(ctx, design, 0.9);
+    ctx.setTransform(q, 0, 0, q, 0, 0);
+    RENDERERS[variant].drawPoster(ctx, design, 0.9, L);
     off.toBlob((blob) => {
       if (!blob) {
         flash('导出失败：浏览器没能生成 PNG', 'err');
         return;
       }
-      // 生成期间名字或版本被换掉了，这份就作废
+      // 生成期间名字、版本或画幅被换掉了，这份就作废
       if (state.pngFor !== key) return;
       state.pngUrl = URL.createObjectURL(blob);
     }, 'image/png');
@@ -264,6 +304,8 @@ async function copyLink() {
   url.searchParams.set('n', state.names.join(','));
   if (state.variant === 'night') url.searchParams.delete('v');
   else url.searchParams.set('v', state.variant);
+  if (state.aspect === 'poster') url.searchParams.delete('a');
+  else url.searchParams.set('a', state.aspect);
   try {
     await navigator.clipboard.writeText(url.toString());
     flash('链接已复制');
@@ -287,6 +329,9 @@ els.shuffle.addEventListener('click', () => {
 
 for (const btn of els.variants) {
   btn.addEventListener('click', () => setVariant(btn.dataset.variant));
+}
+for (const btn of els.aspects) {
+  btn.addEventListener('click', () => setAspect(btn.dataset.aspect));
 }
 
 els.download.addEventListener('click', download);
@@ -313,8 +358,7 @@ document.addEventListener('visibilitychange', () => {
 // 启动
 const initial = readFromUrl();
 state.variant = initial.variant;
+state.aspect = initial.aspect;
 render(initial.name || 'Qvrendy', { updateUrl: !initial.name });
-for (const btn of els.variants) {
-  btn.setAttribute('aria-selected', String(btn.dataset.variant === state.variant));
-}
+syncButtons();
 els.repo.href = 'https://github.com/Qvrendy/constella';
