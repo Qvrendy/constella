@@ -17,7 +17,7 @@
 
 <p align="center">
   <a href="https://b23.tv/9jyS4UK">
-    <img src="docs/preview-night.jpg" width="72%" alt="观看 Constella 项目介绍视频：一个名字，一张星图" />
+    <img src="docs/video-cover.jpg" width="100%" alt="Constella：一个名字，一张星图｜项目介绍视频封面" />
   </a>
 </p>
 
