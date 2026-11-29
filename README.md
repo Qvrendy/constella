@@ -13,6 +13,20 @@
 
 <p align="center"><sub>同一个名字「Qvrendy」：左边夜图，右边纸白。星点位置完全一致 —— 换的只是渲染器，不是星空。</sub></p>
 
+## 视频介绍
+
+<p align="center">
+  <a href="https://b23.tv/9jyS4UK">
+    <img src="docs/preview-night.jpg" width="72%" alt="观看 Constella 项目介绍视频：一个名字，一张星图" />
+  </a>
+</p>
+
+<p align="center">
+  <strong><a href="https://b23.tv/9jyS4UK">▶ 在哔哩哔哩观看：Constella——把一个名字，变成一片星空</a></strong>
+</p>
+
+<p align="center"><sub>一个名字，一张星图。看看它如何把名字变成一片独一无二、却始终如一的星空。</sub></p>
+
 - 零依赖，纯前端，一个静态页面
 - 两种版本：**夜图**（发光星点、会呼吸）和 **纸白**（冷暖墨线、静止、可打印）
 - 三种画幅：**3:4 海报**、**1:1 头像**、**9:16 手机壁纸**
