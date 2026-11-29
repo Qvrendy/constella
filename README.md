@@ -1,6 +1,8 @@
 # Constella · 一个名字，一张星图
 
 [![test](https://github.com/Qvrendy/constella/actions/workflows/test.yml/badge.svg)](https://github.com/Qvrendy/constella/actions/workflows/test.yml)
+[![release](https://img.shields.io/github/v/release/Qvrendy/constella)](https://github.com/Qvrendy/constella/releases)
+[![license](https://img.shields.io/github/license/Qvrendy/constella)](./LICENSE)
 
 把任何一个名字（你的 GitHub ID、昵称、一句中文、一个 emoji）变成一张**只属于它**的星图海报。
 
